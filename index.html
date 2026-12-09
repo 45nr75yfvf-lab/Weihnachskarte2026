@@ -649,4 +649,548 @@ const Game = (() => {
     F(sx, y, 46, 5, "#e9edf2"); F(sx + 2, y + 5, 42, 2, "#c1121f");
     ctx.fillStyle = "rgba(255,210,122,0.18)"; ctx.fillRect(Math.round(sx + 8), y + 9, 30, 1);
   }
-  // Stadtkulisse: Häuser, Schlosskirche, Moleturm (wiederholt sich, sodass immer ein Wahrzeichen
+  // Stadtkulisse: Häuser, Schlosskirche, Moleturm (wiederholt sich, sodass immer ein Wahrzeichen sichtbar ist)
+  function drawTown() {
+    const off = (worldX * 0.06) % PERIOD;
+    for (const k of [0, 1]) {
+      const b0 = k * PERIOD - off;
+      for (const h of town) { const hx = b0 + h.x; if (hx > -50 && hx < W + 10) drawHouse(h, hx); }
+      const chx = b0 + 100; if (chx > -140 && chx < W + 10) drawChurch(chx);
+      const mx = b0 + 662; if (mx > -90 && mx < W + 90) drawMole(mx);
+    }
+  }
+  function drawHouse(o, x) {
+    const b = QUAY;
+    F(x, b - o.h, o.w, o.h, o.col); F(x + o.w - 3, b - o.h, 3, o.h, "rgba(0,0,0,0.12)");
+    const rh = Math.round(o.w * 0.42);
+    for (let yy = 0; yy < rh; yy += 3) { const rw = Math.round((o.w + 4) * (1 - yy / rh)); F(x - 2 + (o.w + 4 - rw) / 2, b - o.h - yy - 3, Math.max(rw, 2), 3, "#f1f5fb"); }
+    F(x - 2, b - o.h - 1, o.w + 4, 2, "#5a3a32");
+    for (let wy = b - o.h + 6; wy < b - 10; wy += 9)
+      for (let wx = x + 4; wx < x + o.w - 5; wx += 8) F(wx, wy, 4, 5, hash(o.seed * 31 + Math.round(wx - x) * 7 + wy) > 0.45 ? "#ffd27a" : "#3a4656");
+    F(x + Math.round(o.w / 2) - 3, b - 9, 6, 9, "#4a3328");
+  }
+  function drawChurch(x) {
+    const b = QUAY, c = { wall:"#e6dcc4", shade:"#cbbf9f", corn:"#b9ad91", dome:"#4d6e62", domeL:"#6f978a", lit:"#ffd27a", dark:"#3a4656", snow:"#f4f8fd" };
+    // Kirchenschiff mit Dach
+    F(x + 56, b - 44, 72, 44, c.wall); F(x + 124, b - 44, 4, 44, c.shade);
+    for (let i = 0; i < 4; i++) { F(x + 64 + i * 16, b - 36, 6, 16, i % 2 ? c.lit : c.dark); F(x + 65 + i * 16, b - 38, 4, 2, i % 2 ? c.lit : c.dark); }
+    F(x + 52, b - 56, 80, 12, "#7a3b2e"); F(x + 56, b - 60, 72, 4, "#7a3b2e"); F(x + 56, b - 62, 72, 3, c.snow); F(x + 52, b - 46, 80, 2, "#5e2c22");
+    // Westfassade zwischen den Türmen
+    F(x + 20, b - 56, 16, 56, c.wall); F(x + 22, b - 60, 12, 4, c.wall); F(x + 25, b - 64, 6, 4, c.wall);
+    F(x + 22, b - 61, 12, 1, c.snow); F(x + 25, b - 65, 6, 1, c.snow);
+    F(x + 25, b - 44, 6, 6, c.lit); F(x + 24, b - 18, 8, 18, "#4a3328"); F(x + 25, b - 20, 6, 2, "#4a3328");
+    F(x + 26, b - 26, 4, 4, "#2f6b3a"); F(x + 27, b - 25, 2, 2, "#d62828");   // Adventskranz
+    drawChurchTower(x, b, c); drawChurchTower(x + 36, b, c);
+  }
+  function drawChurchTower(tx, b, c) {
+    F(tx, b - 72, 20, 72, c.wall); F(tx + 16, b - 72, 4, 72, c.shade);
+    F(tx - 1, b - 50, 22, 2, c.corn); F(tx - 1, b - 51, 22, 1, c.snow);
+    F(tx - 1, b - 73, 22, 3, c.corn); F(tx - 1, b - 74, 22, 1, c.snow);
+    F(tx + 7, b - 66, 6, 12, c.dark); F(tx + 7, b - 44, 6, 10, c.lit); F(tx + 7, b - 26, 6, 10, c.dark);
+    F(tx + 2, b - 86, 16, 13, c.wall); F(tx + 15, b - 86, 3, 13, c.shade); F(tx + 7, b - 84, 6, 9, c.dark);
+    const cx = tx + 10; let y = b - 86;
+    [16, 20, 22, 22, 20, 16, 10, 6, 4].forEach((w, i) => {   // Zwiebelhaube
+      y -= 3; F(cx - w / 2, y, w, 3, c.dome); F(cx - w / 2, y, 2, 3, c.domeL);
+      if (i === 5) F(cx - w / 2 + 1, y, w - 2, 2, c.snow);
+      if (i === 6) F(cx - w / 2, y, w, 1, c.snow);
+    });
+    F(cx - 2, y - 8, 4, 8, c.wall); F(cx - 3, y - 10, 6, 2, c.dome);
+    F(cx - 1, y - 18, 2, 8, "#f4c430"); F(cx - 3, y - 15, 6, 2, "#f4c430");
+  }
+  function drawMole(x) {
+    const b = QUAY;
+    // Hafenmole mit Lichtern
+    F(x - 70, b - 6, 140, 6, "#6b7787"); F(x - 70, b - 7, 140, 2, "#f4f8fd");
+    for (let i = 0; i < 7; i++) { const on = (Math.floor(animT * 2) + i) % 2 === 0; F(x - 64 + i * 20, b - 11, 2, 4, "#2b2f36"); F(x - 65 + i * 20, b - 13, 4, 2, on ? "#ffe08a" : "#6b6b55"); }
+    // Moleturm: Stahl-Gitterturm mit Aussichtsplattform
+    const tx = x - 12, HT = 84, base = b - 6, top = base - HT;
+    const L = (t) => tx + 5 * t, R2 = (t) => tx + 24 - 5 * t;
+    ctx.strokeStyle = "#a4b0bf"; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(L(0), base); ctx.lineTo(L(1), top); ctx.moveTo(R2(0), base); ctx.lineTo(R2(1), top);
+    for (let k = 0; k < 6; k++) {
+      const t0 = k / 6, t1 = (k + 1) / 6, y0 = base - HT * t0, y1 = base - HT * t1;
+      ctx.moveTo(L(t0), y0); ctx.lineTo(R2(t1), y1); ctx.moveTo(R2(t0), y0); ctx.lineTo(L(t1), y1);
+    }
+    ctx.stroke();
+    F(tx - 4, top - 3, 32, 3, "#7f8b99"); F(tx - 4, top - 4, 32, 1, "#f4f8fd"); F(tx - 4, top - 11, 32, 1, "#7f8b99");
+    for (let px = tx - 4; px <= tx + 27; px += 5) F(px, top - 11, 1, 8, "#7f8b99");
+    F(tx + 11, top - 26, 2, 15, "#7f8b99");
+    const tw = 0.6 + 0.4 * Math.abs(Math.sin(animT * 2));
+    ctx.fillStyle = `rgba(255,214,90,${(0.25 * tw).toFixed(2)})`; circle(tx + 12, top - 29, 9);
+    F(tx + 11, top - 34, 3, 9, "#f4c430"); F(tx + 8, top - 31, 9, 3, "#f4c430");
+    for (let k = 1; k < 9; k++) {
+      const t = k / 9, on = (Math.floor(animT * 3) + k) % 3 !== 0;
+      F(L(t) - 1, base - HT * t - 1, 3, 3, on ? LIGHTS[k % 4] : "#4a5260");
+      F(R2(t) - 2, base - HT * t - 1, 3, 3, on ? LIGHTS[(k + 2) % 4] : "#4a5260");
+    }
+  }
+  // Verschneite Uferpromenade mit Geländer, Laternen, Bäumen und Lichterketten
+  function drawPromenade() {
+    const off = worldX * 0.4;
+    F(0, QUAY - 14, W, 2, "#2f3a48"); F(0, QUAY - 15, W, 1, "#ffffff");
+    for (let px = -(off % 18); px < W; px += 18) F(px, QUAY - 14, 2, 12, "#2f3a48");
+    F(0, QUAY, W, 8, "#5f6d7e"); F(0, QUAY - 2, W, 3, "#f1f5fb");
+    for (let px = -(off % 24); px < W; px += 24) F(px, QUAY + 3, 10, 2, "#53606f");
+    F(0, QUAY + 8, W, GROUND - QUAY - 8, "#e7eef7");
+    const ls = 170, first = Math.floor(off / ls) - 1;
+    for (let i = first; i < first + Math.ceil(W / ls) + 3; i++) {
+      if (hash(i + 50) > 0.35) drawBgTree(i * ls - off + 85, 246, 38 + hash(i + 9) * 22, i);
+    }
+    for (let i = first; i < first + Math.ceil(W / ls) + 3; i++) {
+      const lx = Math.round(i * ls - off);
+      drawChain(lx + 1, lx + ls + 1, 180, 10, i);
+      drawLantern(lx);
+    }
+  }
+  function drawLantern(x) {
+    ctx.fillStyle = "rgba(255,214,120,0.16)"; circle(x + 1, 176, 16);
+    F(x, 178, 3, 54, "#2b2f36"); F(x - 2, 230, 7, 2, "#2b2f36");
+    F(x - 3, 170, 9, 8, "#2b2f36"); F(x - 1, 172, 5, 5, "#ffe7a3");
+    F(x - 2, 166, 7, 2, "#2b2f36"); F(x - 4, 168, 11, 2, "#f4f8fd");
+  }
+  function drawChain(x0, x1, y, sag, seed) {
+    ctx.strokeStyle = "#1e3a2a"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo((x0 + x1) / 2, y + sag * 2, x1, y); ctx.stroke();
+    for (let k = 1; k < 10; k++) {
+      const t = k / 10, bx = x0 + (x1 - x0) * t, by = y + 4 * sag * t * (1 - t);
+      const on = ((k + seed + Math.floor(animT * 2.5)) % 3) !== 0;
+      F(bx - 1, by, 3, 3, on ? LIGHTS[(k + seed) & 3] : "#3b3b46");
+    }
+  }
+  function drawBgTree(cx, base, h, seed) {
+    const top = base - h;
+    F(cx - 3, base - 10, 6, 12, COL.brown);
+    for (let t = 0; t < 3; t++) {
+      const tTop = top + t * h * 0.26, tH = h * 0.42, maxW = h * (0.32 + t * 0.1);
+      for (let y = 0; y < tH; y += 4) {
+        const w = Math.max(4, Math.round(4 + (y / tH) * maxW));
+        F(cx - w / 2, tTop + y, w, 4, y > tH - 5 ? "#e8f1fb" : (t % 2 ? "#1d6433" : "#17532b"));
+      }
+    }
+    for (let k = 0; k < 5; k++) {
+      const ly = top + h * (0.22 + k * 0.14), spread = h * (0.08 + k * 0.045);
+      const lx = cx + (hash(seed * 13 + k) - 0.5) * 2 * spread;
+      F(lx - 1, ly - 1, 3, 3, (Math.floor(animT * 2 + k + seed) % 3) !== 0 ? LIGHTS[(k + seed) & 3] : "#355e3b");
+    }
+    F(cx - 1, top - 6, 3, 9, COL.gold); F(cx - 4, top - 3, 9, 3, COL.gold);
+  }
+  function drawGround() {
+    F(0, GROUND, W, H - GROUND, COL.snow); F(0, GROUND, W, 2, "#ffffff"); F(0, GROUND + 4, W, 3, "#e3ecf6");
+    const span = W + 60;
+    for (let i = 0; i < 36; i++) {
+      const gx = (((i * 97 - worldX) % span) + span) % span - 30;
+      F(gx, GROUND + 10 + ((i * 37) % (H - GROUND - 14)), i % 3 ? 4 : 6, 2, "#c5d5e8");
+    }
+    for (let i = 0; i < 12; i++) {
+      const bx = (((i * (span / 12) - worldX) % span) + span) % span - 30;
+      F(bx, GROUND - 2, 10 + (i % 3) * 4, 2, "#ffffff");
+    }
+  }
+  function drawSnow() {
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    for (const f of flakes) { const s = f.r > 2 ? 3 : 2; ctx.fillRect(Math.round(f.x), Math.round(f.y), s, s); }
+  }
+  function drawGarland() {
+    const span = 127, sag = 18; let idx = 0;
+    for (let x0 = -10; x0 < W; x0 += span) {
+      const x1 = x0 + span;
+      ctx.strokeStyle = "#1e4d2b"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x0, 2); ctx.quadraticCurveTo((x0 + x1) / 2, 2 + sag * 2, x1, 2); ctx.stroke();
+      for (let k = 1; k < 6; k++, idx++) {
+        const t = k / 6, bx = Math.round(x0 + span * t), by = Math.round(2 + 4 * sag * t * (1 - t));
+        const c = LIGHTS[idx % 4], on = ((idx + Math.floor(animT * 2.5)) % 4) !== 0;
+        if (on) { ctx.fillStyle = c + "44"; circle(bx, by + 5, 7); }
+        F(bx - 2, by, 4, 2, "#555"); F(bx - 2, by + 2, 4, 6, on ? c : "#3b3b46");
+      }
+    }
+  }
+  function drawHUD() {
+    const pad = (n) => String(n).padStart(5, "0");
+    ctx.font = '12px "Press Start 2P", monospace'; ctx.textBaseline = "top";
+    const txt = (s, x, y, c, align) => { ctx.textAlign = align; ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillText(s, x + 2, y + 2); ctx.fillStyle = c; ctx.fillText(s, x, y); };
+    const sc = pad(score);
+    if (!(scoreFlash > 0 && Math.floor(animT * 8) % 2 === 0)) txt(sc, W - 14, 40, "#ffffff", "right");
+    txt("HI " + pad(Math.max(hiScore, score)), W - 14 - ctx.measureText(sc).width - 22, 40, COL.gold, "right");
+    if (playerName) txt("🎄 " + playerName, 14, 40, "#ffffff", "left");
+  }
+  function drawPause() {
+    ctx.fillStyle = "rgba(5,14,30,0.55)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = COL.gold; ctx.font = '20px "Press Start 2P", monospace'; ctx.fillText("PAUSE", W / 2, 120);
+    ctx.fillStyle = "#fff"; ctx.font = '10px "Press Start 2P", monospace'; ctx.fillText("Springen zum Weiterspielen", W / 2, 158);
+  }
+  function drawBurst() {
+    const top = GROUND - 14 * P - dino.h, cx = DINO_X + 70, cy = top + 14;
+    ctx.strokeStyle = COL.gold; ctx.lineWidth = 3;
+    const r1 = 6 + crashT * 30, r2 = 14 + crashT * 70;
+    ctx.globalAlpha = Math.max(0, 1 - crashT / 0.6);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------- Der zweiköpfige Dino ---------- */
+  function drawDinoAt(x, groundY, height, spr, pose, flutter) {
+    const top = Math.round(groundY - 14 * P - height), k = Math.max(0.35, 1 - height / 170);
+    ctx.fillStyle = "rgba(30,50,80,0.22)"; ctx.beginPath(); ctx.ellipse(x + 30, groundY + 2, 26 * k, 4 * k, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(spr, x, top);
+    if (cfg.SHOW_SCARF !== false) {   // ein gemeinsamer Schal um beide Hälse
+      R(x, top, 6, 2, 4, 1, COL.red); R(x, top, 12, 2, 4, 1, COL.red); R(x, top, 6, 3, 10, 1, COL.red);
+      R(x, top, 7, 2, 1, 1, COL.gold); R(x, top, 14, 2, 1, 1, COL.gold); R(x, top, 10, 3, 1, 1, COL.gold);
+      R(x, top, 5, 3, 1, 2, COL.red); R(x, top, 4 - flutter, 5, 2, 1, COL.red); R(x, top, 4 - flutter, 6, 1, 1, COL.gold);
+    }
+    drawHead(0, x, top, pose);
+    drawHead(1, x, top, pose);
+  }
+  function drawHead(i, x, top, pose) {
+    const img = faces[i]; if (!img) return;
+    const f = headGeom(i, x, top, pose), fc = (cfg.FACES && cfg.FACES[i]) || {};
+    ctx.save(); ctx.translate(f.cx, f.cy); ctx.rotate(f.rot);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, -f.w / 2, -f.h / 2, f.w, f.h);
+    if (fc.hat !== false) drawHat(f);
+    ctx.restore(); ctx.imageSmoothingEnabled = false;
+  }
+  function drawHat(f) {
+    const hat = cfg.HAT || {}, s = f.w * (hat.scale || 0.9);
+    ctx.save();
+    ctx.translate(-f.w * 0.05 + (hat.offsetX || 0), -f.h / 2 - s * 0.04 + (hat.offsetY || 0)); ctx.rotate(-0.3);
+    const bw = s * 0.66, hh = s * 0.55;
+    ctx.fillStyle = COL.red; ctx.beginPath(); ctx.moveTo(-bw / 2, 0); ctx.lineTo(-bw * 0.8, -hh); ctx.quadraticCurveTo(bw * 0.15, -hh * 0.95, bw / 2, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = COL.snow; ctx.fillRect(-bw / 2 - 3, -s * 0.07, bw + 6, s * 0.14); circle(-bw * 0.8, -hh, s * 0.1);
+    ctx.restore();
+  }
+
+  /* ---------- Hindernisse ---------- */
+  function drawGift(ox, oy, w, h, v) {
+    R(ox, oy, 0, 2, w, h - 2, v.box); R(ox, oy, 0, 1, w, 2, v.lid);
+    const m = Math.floor(w / 2);
+    R(ox, oy, m, 1, 1, h - 1, v.rib); R(ox, oy, 0, Math.floor(h / 2) + 1, w, 1, v.rib);
+    R(ox, oy, m - 2, 0, 2, 1, v.rib); R(ox, oy, m + 1, 0, 2, 1, v.rib);
+    R(ox, oy, w - 1, 3, 1, h - 3, "rgba(0,0,0,0.18)");
+  }
+  const DRAW = {
+    gift(ox, oy, o) { drawGift(ox, oy, 9, 8, o.v); },
+    stack(ox, oy, o) { drawGift(ox, oy + 6 * P, 9, 8, o.v); drawGift(ox + P, oy, 7, 6, o.v2); },
+    group(ox, oy, o) { for (let i = 0; i < o.n; i++) drawGift(ox + i * 10 * P, oy, 9, 8, o.vs[i]); },
+    candy(ox, oy) {
+      R(ox, oy, 1, 0, 4, 2, "#fff"); R(ox, oy, 0, 1, 2, 4, "#fff"); R(ox, oy, 4, 1, 2, 15, "#fff");
+      R(ox, oy, 2, 0, 1, 2, COL.red); R(ox, oy, 0, 3, 2, 1, COL.red);
+      for (let i = 3; i < 16; i += 3) R(ox, oy, 4, i, 2, 1, COL.red);
+      R(ox, oy, 5, 2, 1, 14, "rgba(0,0,0,0.12)");
+    },
+    bauble(ox, oy, o) {
+      const { c, d } = o.v;
+      R(ox, oy, 3, 0, 3, 2, COL.gold); R(ox, oy, 4, 0, 1, 1, COL.goldDark);
+      R(ox, oy, 2, 2, 5, 1, c); R(ox, oy, 1, 3, 7, 1, c); R(ox, oy, 0, 4, 9, 4, c); R(ox, oy, 1, 8, 7, 1, c); R(ox, oy, 2, 9, 5, 1, c);
+      R(ox, oy, 6, 5, 2, 3, d); R(ox, oy, 5, 8, 2, 1, d); R(ox, oy, 0, 6, 9, 1, COL.gold);
+      R(ox, oy, 2, 4, 2, 1, "#fff"); R(ox, oy, 2, 5, 1, 1, "#fff");
+    },
+    buoy(ox, oy) {   // Bodensee-Boje mit Schneehaube
+      R(ox, oy, 3, 0, 1, 2, "#333"); R(ox, oy, 3, 0, 1, 1, Math.floor(animT * 2) % 2 ? "#ff4d4d" : "#7a1d1d");
+      R(ox, oy, 1, 2, 5, 2, COL.red); R(ox, oy, 0, 4, 7, 2, "#fff"); R(ox, oy, 0, 6, 7, 2, COL.red);
+      R(ox, oy, 0, 8, 7, 2, "#fff"); R(ox, oy, 1, 10, 5, 3, COL.red);
+      R(ox, oy, 1, 2, 5, 1, COL.snow); R(ox, oy, 6, 4, 1, 8, "rgba(0,0,0,0.15)");
+    },
+    tree(ox, oy) {
+      R(ox, oy, 4, 14, 3, 2, COL.brown);
+      for (let r = 2; r < 14; r++) { const w = 1 + Math.floor((r - 2) / 4) * 2 + ((r - 2) % 4) * 2; R(ox, oy, 5 - Math.floor(w / 2), r, w, 1, COL.tree); }
+      [5, 9, 13].forEach((r, t) => { const w = 7 + t * 2, x0 = 5 - Math.floor(w / 2); R(ox, oy, x0, r, 2, 1, "#e8f1fb"); R(ox, oy, x0 + w - 2, r, 2, 1, "#e8f1fb"); });
+      R(ox, oy, 5, 0, 1, 2, COL.gold); R(ox, oy, 4, 1, 3, 1, COL.gold);
+      [[5, 4], [3, 7], [7, 8], [2, 12], [8, 11], [5, 10]].forEach(([x, y], i) => R(ox, oy, x, y, 1, 1, (Math.floor(animT * 3) + i) % 3 !== 0 ? LIGHTS[i % 3] : "#2d6a4f"));
+    },
+    snowman(ox, oy) {
+      const S = COL.snow, Sh = COL.snowShade, B = COL.black;
+      R(ox, oy, 2, 13, 6, 1, S); R(ox, oy, 1, 14, 8, 5, S); R(ox, oy, 2, 19, 6, 1, S); R(ox, oy, 7, 14, 1, 5, Sh); R(ox, oy, 6, 19, 2, 1, Sh);
+      R(ox, oy, 2, 8, 6, 1, S); R(ox, oy, 1, 9, 8, 3, S); R(ox, oy, 2, 12, 6, 1, S); R(ox, oy, 7, 9, 1, 3, Sh);
+      R(ox, oy, 3, 4, 4, 1, S); R(ox, oy, 2, 5, 6, 2, S); R(ox, oy, 3, 7, 4, 1, S); R(ox, oy, 6, 5, 1, 2, Sh);
+      R(ox, oy, 3, 0, 4, 3, B); R(ox, oy, 3, 2, 4, 1, COL.red); R(ox, oy, 2, 3, 6, 1, B);
+      R(ox, oy, 3, 5, 1, 1, B); R(ox, oy, 5, 5, 1, 1, B); R(ox, oy, 1, 6, 2, 1, COL.orange);
+      R(ox, oy, 2, 8, 6, 1, COL.red); R(ox, oy, 3, 9, 1, 2, COL.red);
+      R(ox, oy, 4, 10, 1, 1, B); R(ox, oy, 4, 15, 1, 1, B); R(ox, oy, 4, 17, 1, 1, B);
+      R(ox, oy, 0, 9, 1, 2, COL.brown); R(ox, oy, 9, 9, 1, 2, COL.brown);
+    }
+  };
+  function drawObstacle(o, groundY) { DRAW[o.type](Math.round(o.x), Math.round(groundY - o.h * P + 2), o); }
+
+  // Vorschau auf der Grußkarte: der zweiköpfige Dino im Schnee
+  function drawPreview(cv) {
+    if (!cv || !ctx) return;
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round((cv.clientWidth || 240) * d); cv.height = Math.round((cv.clientHeight || 170) * d);
+    const saved = ctx; ctx = cv.getContext("2d");
+    const k = cv.width / 180, vh = cv.height / k, gY = Math.round(vh - 20);
+    ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false;
+    const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, "#0b1d3a"); g.addColorStop(1, "#3a5d8a");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 180, vh);
+    ctx.fillStyle = "#fff4c8";
+    for (let i = 0; i < 14; i++) ctx.fillRect(Math.round(hash(i) * 180), Math.round(hash(i + 40) * (gY - 50)), 2, 2);
+    ctx.fillStyle = "#2f5d8c"; ctx.fillRect(0, gY - 14, 180, 14);
+    F(0, gY, 180, vh - gY, COL.snow);
+    drawObstacle({ type: "tree", x: 148, w: 11, h: 16 }, gY);
+    drawObstacle({ type: "gift", x: 4, w: 9, h: 8, v: GIFTS[0] }, gY);
+    drawDinoAt(40, gY, 0, sprites.stand, NO_POSE, 0);
+    ctx = saved;
+  }
+
+  return {
+    init, loadFaces, start, press, release, pause, drawPreview,
+    setHiScore: (n) => { hiScore = Math.max(0, n | 0); },
+    setPlayerName: (n) => { playerName = n || ""; },
+    state: () => state
+  };
+})();
+
+/* ===================== KONFETTI ===================== */
+const FX = (() => {
+  const cv = document.getElementById("fx"), g = cv.getContext("2d");
+  const COLORS = ["#d62828", "#f4c430", "#3aa548", "#ffffff", "#4cc9f0"];
+  let parts = [], running = false, last = 0;
+  function resize() { const d = Math.min(window.devicePixelRatio || 1, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
+  function star(s) { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.45 : s, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }
+  function burst(n = 150) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) n = Math.round(n / 4);
+    resize();
+    for (let i = 0; i < n; i++) {
+      const k = Math.random();
+      parts.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.6, vx: (Math.random() - 0.5) * 140, vy: 140 + Math.random() * 200,
+        r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 8, s: 5 + Math.random() * 7, c: COLORS[i % COLORS.length], k: k < 0.2 ? "star" : k < 0.35 ? "flake" : "rect" });
+    }
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+  }
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter((p) => p.y < innerHeight + 30);
+    for (const p of parts) {
+      p.vy += 60 * dt; p.x += (p.vx + Math.sin(p.y * 0.02) * 30) * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r);
+      if (p.k === "star") { g.fillStyle = "#f4c430"; star(p.s); }
+      else if (p.k === "flake") { g.fillStyle = "#fff"; g.font = `${p.s * 2.4}px sans-serif`; g.fillText("❄", -p.s, p.s); }
+      else { g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); }
+      g.restore();
+    }
+    if (parts.length) requestAnimationFrame(tick); else { running = false; g.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+  return { burst };
+})();
+
+/* ===================== ABLAUF & BEDIENUNG ===================== */
+(() => {
+  const cfg = window.GAME_CONFIG, $ = (s) => document.querySelector(s), fmt = Highscores.fmt;
+  const screens = { start: $("#screen-start"), over: $("#screen-over"), scores: $("#screen-scores"), qr: $("#screen-qr") };
+  const LS_PLAYER = "dinoXmas.player", LS_BEST = "dinoXmas.best";
+  const BAD_WORDS = ["arsch","fick","fuck","shit","hure","wichs","fotze","schwanz","nutte","bitch","penis","porn","nazi","hitler","spast","missgeburt","idiot","sex"];
+  const QUIPS = [
+    "Zwei Köpfe, ein Gedanke: Nochmal!",
+    "Beide Köpfe sind sich einig – das geht noch besser!",
+    "Der Bodensee ist kalt. Lieber weiterrennen!",
+    "Selbst der Zeppelin hat kurz angehalten, um zuzuschauen.",
+    "Vier Augen sehen mehr als zwei … meistens.",
+    "Die Schlosskirche hat schon schlimmere Stürze gesehen."
+  ];
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function validateName(raw) {
+    const n = String(raw || "").normalize("NFC").trim().replace(/\s+/g, " ");
+    if (n.length < 2) return { error: "Bitte mindestens 2 Zeichen eingeben." };
+    if (n.length > 16) return { error: "Maximal 16 Zeichen, bitte." };
+    if (!/^[A-Za-zÄÖÜäöüß0-9 ._-]+$/.test(n)) return { error: "Bitte nur Buchstaben, Zahlen, Leerzeichen und . _ -" };
+    const chk = n.toLowerCase().replace(/0/g, "o").replace(/1/g, "l").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t").replace(/[ ._-]/g, "");
+    if (BAD_WORDS.some((w) => chk.includes(w))) return { error: "Bitte wähle einen freundlicheren Namen. 🎄" };
+    return { name: n.charAt(0).toUpperCase() + n.slice(1) };
+  }
+  function makeId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+
+  let player = store.get(LS_PLAYER, null);
+  if (!player || !player.id) player = { id: makeId(), name: null };
+  if (player.name && validateName(player.name).error) player.name = null;
+  store.set(LS_PLAYER, player);
+  let localBest = Number(store.get(LS_BEST, 0)) || 0;
+  let round = 0, runPromise = Promise.resolve(null), overShownAt = 0, returnTo = "start", pollTimer = null;
+
+  function show(name) {
+    for (const [k, el] of Object.entries(screens)) el.hidden = k !== name;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.tagName !== "INPUT") a.blur();
+  }
+  const isOpen = (name) => !screens[name].hidden;
+
+  function renderStart() {
+    const known = !!player.name;
+    $("#name-entry").hidden = known; $("#name-known").hidden = !known;
+    if (known) $("#known-name").textContent = player.name;
+    $("#name-error").textContent = "";
+    $("#pb-line").textContent = localBest > 0 ? `⭐ Deine Bestleistung: ${fmt(localBest)}` : "";
+    show("start");
+    Game.drawPreview($("#preview"));
+    if (!known && matchMedia("(pointer: fine)").matches) setTimeout(() => $("#name-input").focus(), 50);
+  }
+  function tryStart() {
+    if (!$("#name-entry").hidden) {
+      const r = validateName($("#name-input").value);
+      if (r.error) { $("#name-error").textContent = r.error; $("#name-input").focus(); return; }
+      player.name = r.name; store.set(LS_PLAYER, player);
+    }
+    if (player.name) startGame();
+  }
+  function startGame() {
+    round++; show(null);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Sound.unlock(); Sound.start();
+    runPromise = DB.configured ? DB.startRun().catch((e) => { console.warn("start_run:", e); return null; }) : Promise.resolve(null);
+    Game.setPlayerName(player.name); Game.setHiScore(localBest); Game.start();
+  }
+  function showBanner(text, global) { const b = $("#record-banner"); b.textContent = text; b.className = "record-banner" + (global ? " global" : ""); b.hidden = false; }
+  async function submitScore(score) {
+    if (!DB.configured) return { offline: true };
+    try {
+      const runId = await runPromise;
+      if (!runId) return { error: "Keine Verbindung zum Highscore-Server – Punkte nur auf diesem Gerät gespeichert." };
+      return await DB.submitScore(runId, player.id, player.name, score);
+    } catch (e) { return { error: e.message }; }
+  }
+  async function onGameOver(score) {
+    const myRound = round, prevBest = localBest, isPB = score > prevBest;
+    if (isPB) { localBest = score; store.set(LS_BEST, localBest); }
+    const resultP = submitScore(score);
+    await wait(650);
+    if (myRound !== round) return;
+    $("#over-quip").textContent = QUIPS[Math.floor(Math.random() * QUIPS.length)];
+    $("#over-name").textContent = player.name;
+    $("#over-score").textContent = fmt(score);
+    $("#over-best").textContent = fmt(localBest);
+    $("#over-rank").textContent = DB.configured ? "…" : "–";
+    $("#record-banner").hidden = true;
+    $("#over-status").textContent = DB.configured ? "Score wird gespeichert … ❄" : "Online-Highscores sind noch nicht eingerichtet.";
+    show("over"); overShownAt = performance.now();
+    if (isPB && prevBest > 0) { showBanner("NEUE PERSÖNLICHE BESTLEISTUNG!", false); FX.burst(70); Sound.record(); }
+    const r = await resultP;
+    if (myRound !== round || r.offline) return;
+    if (r.error) { $("#over-status").textContent = "⚠️ " + r.error; $("#over-rank").textContent = "–"; return; }
+    if (r.best > localBest) { localBest = r.best; store.set(LS_BEST, localBest); }
+    $("#over-best").textContent = fmt(localBest);
+    $("#over-rank").textContent = `${r.rank}.`;
+    $("#over-status").textContent = "✔ In der Highscore-Liste gespeichert.";
+    Game.setHiScore(localBest);
+    if (r.global_record) { showBanner("NEUER WEIHNACHTSREKORD!", true); FX.burst(180); Sound.record(); }
+    refreshRecordLine();
+  }
+  async function loadScores() {
+    const body = $("#scores-body");
+    if (!DB.configured) { body.innerHTML = '<p class="muted">Die Online-Highscore-Liste ist noch nicht eingerichtet.</p>'; return; }
+    if (!body.dataset.loaded) body.innerHTML = '<p class="muted">Lade Highscores … ❄</p>';
+    try {
+      const rows = await DB.getLeaderboard(cfg.LEADERBOARD_SIZE || 10, player.id);
+      Highscores.render(body, rows); body.dataset.loaded = "1";
+      if (!rows.some((r) => r.is_me)) {
+        const st = await DB.getPlayerStats(player.id);
+        if (st && st.best != null) body.insertAdjacentHTML("beforeend", `<p class="my-rank">Dein Platz: <b>${st.rank}.</b> mit ${fmt(st.best)} Punkten</p>`);
+      }
+      $("#scores-updated").textContent = "Aktualisiert: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      body.innerHTML = `<p class="error">Highscores konnten nicht geladen werden.<br><small>${Highscores.esc(e.message)}</small></p>`;
+    }
+  }
+  function openScores() {
+    if (isOpen("scores")) return;
+    if (isOpen("over")) returnTo = "over"; else if (isOpen("start") || isOpen("qr")) returnTo = "start"; else { Game.pause(); returnTo = "game"; }
+    show("scores"); loadScores();
+    clearInterval(pollTimer); pollTimer = setInterval(loadScores, 15000);
+  }
+  function closeScores() {
+    clearInterval(pollTimer); pollTimer = null;
+    if (returnTo === "over") show("over"); else if (returnTo === "game") show(null); else renderStart();
+  }
+  async function refreshRecordLine() {
+    const el = $("#record-line");
+    if (!DB.configured) { el.textContent = ""; return; }
+    try {
+      const rows = await DB.getLeaderboard(1, player.id);
+      el.innerHTML = rows.length ? `🏆 Aktueller Rekord: <b>${fmt(rows[0].score)}</b> von ${Highscores.esc(rows[0].name)}` : "🏆 Noch kein Rekord – hol ihn dir!";
+    } catch { el.textContent = ""; }
+  }
+  async function syncStats() {
+    if (!DB.configured) return;
+    try {
+      const st = await DB.getPlayerStats(player.id);
+      if (st && st.best != null) {
+        if (st.best > localBest) { localBest = st.best; store.set(LS_BEST, localBest); }
+        if (isOpen("start")) $("#pb-line").textContent = `⭐ Deine Bestleistung: ${fmt(localBest)} (Platz ${st.rank})`;
+      }
+    } catch {}
+  }
+  function showQR() {
+    const url = location.href.split("#")[0].split("?")[0];
+    $("#qr-url").textContent = url;
+    show("qr");
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+    s.onload = () => {
+      const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+      const svg = qr.createSvgTag(10, 4);
+      $("#qr-box").innerHTML = svg;
+      $("#qr-dl").href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    };
+    s.onerror = () => { $("#qr-box").textContent = "QR-Bibliothek konnte nicht geladen werden."; };
+    document.head.appendChild(s);
+  }
+  function updateToggles() {
+    $("#btn-music").setAttribute("aria-pressed", String(Sound.musicOn));
+    $("#btn-sfx").setAttribute("aria-pressed", String(Sound.sfxOn));
+  }
+  function bindEvents() {
+    $("#name-form").addEventListener("submit", (e) => { e.preventDefault(); tryStart(); });
+    $("#btn-change-name").addEventListener("click", () => { $("#name-entry").hidden = false; $("#name-known").hidden = true; $("#name-input").value = player.name || ""; $("#name-input").focus(); });
+    document.querySelectorAll('[data-action="scores"]').forEach((b) => b.addEventListener("click", openScores));
+    $("#btn-scores-top").addEventListener("click", openScores);
+    $("#btn-close-scores").addEventListener("click", closeScores);
+    $("#btn-close-qr").addEventListener("click", () => { history.replaceState(null, "", location.pathname); renderStart(); });
+    $("#btn-again").addEventListener("click", startGame);
+    $("#btn-music").addEventListener("click", () => { Sound.unlock(); Sound.setMusic(!Sound.musicOn); updateToggles(); });
+    $("#btn-sfx").addEventListener("click", () => { Sound.unlock(); Sound.setSfx(!Sound.sfxOn); updateToggles(); });
+    const isJumpKey = (e) => e.code === "Space" || e.code === "ArrowUp" || e.key === " ";
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isOpen("scores")) { closeScores(); return; }
+      if (!isJumpKey(e) || e.target.tagName === "INPUT") return;
+      e.preventDefault();
+      if (e.repeat || isOpen("scores") || isOpen("qr")) return;
+      const st = Game.state();
+      if (st === "playing" || st === "paused") Game.press();
+      else if (isOpen("over") && performance.now() - overShownAt > 700) startGame();
+      else if (isOpen("start")) tryStart();
+    });
+    document.addEventListener("keyup", (e) => { if (isJumpKey(e)) Game.release(); });
+    const jumpBtn = $("#jump-btn");
+    jumpBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); jumpBtn.classList.add("pressed"); Game.press(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => jumpBtn.addEventListener(ev, () => { jumpBtn.classList.remove("pressed"); Game.release(); }));
+    jumpBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+    const cv = $("#game");
+    cv.addEventListener("pointerdown", (e) => { e.preventDefault(); Game.press(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => cv.addEventListener(ev, () => Game.release()));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { Game.pause(); Sound.suspend(); } else Sound.resume(); });
+    window.addEventListener("blur", () => Game.pause());
+  }
+
+  Game.init($("#game"), { onGameOver });
+  Game.setHiScore(localBest);
+  bindEvents(); updateToggles();
+  if (new URLSearchParams(location.search).has("qr")) showQR(); else renderStart();
+  refreshRecordLine(); syncStats();
+  Game.loadFaces(cfg.FACES).then(() => { if (isOpen("start")) Game.drawPreview($("#preview")); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (isOpen("start")) Game.drawPreview($("#preview")); });
+})();
+</script>
+</body>
+</html>
