@@ -201,14 +201,14 @@ window.GAME_CONFIG = {
   // Aus Supabase. Nur den publishable/anon Key eintragen, NIEMALS den secret Key!
   SUPABASE_URL: "https://lbbwsaqynlsdjzpantqk.supabase.co",
   SUPABASE_KEY: "sb_publishable_wd7apx3udNkiVez4ZWXsjw_IKwAaYKD",
-  ASSET_VERSION: 2,   // nach Austausch der Gesichter um 1 erhöhen
+  ASSET_VERSION: 3,   // nach Austausch der Gesichter um 1 erhöhen
 
   // Die zwei Köpfe des Dinos (Kopf 1 = links, Kopf 2 = rechts). Jeder einzeln einstellbar:
   // size = Breite in Spielpixeln · offsetX: + rechts / − links · offsetY: + runter / − hoch
   // rotation = Neigung in Grad · hat = Weihnachtsmütze auf diesem Kopf (true/false)
   FACES: [
-    {  src: "dino-gesicht-1.png", size: 46, offsetX: 0, offsetY: 0, rotation: -6, hat: true },
-    { src: "dino-gesicht-2.png", size: 46, offsetX: 0, offsetY: 0, rotation: 6,  hat: true }
+    {  src: "dino-gesicht-1.png", size: 46, offsetX: 0, offsetY: 0, rotation: -6, hat: true, circle: true, zoom: 1.6, imgX: 0, imgY: 0 },
+    { src: "dino-gesicht-2.png", size: 46, offsetX: 0, offsetY: 0, rotation: 6,  hat: true, circle: true, zoom: 1.6, imgX: 0, imgY: 0 }
   ],
   // Mütze: sitzt AUF dem Kopf, damit die Gesichter frei bleiben (offsetY negativ = höher)
   HAT: { scale: 0.9, offsetX: 0, offsetY: 0 },
@@ -534,7 +534,7 @@ const Game = (() => {
   const NO_POSE = { bob: [0, 0], tilt: 0 };
   function headGeom(i, x, top, pose = NO_POSE) {
     const fc = (cfg.FACES && cfg.FACES[i]) || {}, img = faces[i], w = fc.size || 46;
-    const h = img && img.width ? w * img.height / img.width : w;
+    const h = fc.circle ? w : (img && img.width ? w * img.height / img.width : w);
     return {
       cx: Math.round(x + HEAD_BASE[i].dx + (fc.offsetX || 0)),
       cy: Math.round(top + 6 - h / 2 + (fc.offsetY || 0) + pose.bob[i]),
@@ -849,7 +849,17 @@ const Game = (() => {
     const f = headGeom(i, x, top, pose), fc = (cfg.FACES && cfg.FACES[i]) || {};
     ctx.save(); ctx.translate(f.cx, f.cy); ctx.rotate(f.rot);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, -f.w / 2, -f.h / 2, f.w, f.h);
+    if (fc.circle) {
+      const z = fc.zoom || 1, dw = f.w * z, dh = img.width ? dw * img.height / img.width : dw;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, f.w / 2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(img, -dw / 2 + (fc.imgX || 0), -dh / 2 + (fc.imgY || 0), dw, dh);
+      ctx.restore();
+      ctx.strokeStyle = "#22762f"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, f.w / 2, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.drawImage(img, -f.w / 2, -f.h / 2, f.w, f.h);
+    }
     if (fc.hat !== false) drawHat(f);
     ctx.restore(); ctx.imageSmoothingEnabled = false;
   }
