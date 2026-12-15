@@ -212,10 +212,10 @@ window.GAME_CONFIG = {
   // feather  = Weichheit des Rands (0.02 = scharf, 0.2 = sehr weich)
   // hatSide  = Richtung der Mützenspitze: -1 = links, 1 = rechts
   FACES: [
-    { src: "dino-gesicht-1.png", size: 48, offsetX: 3,  offsetY: 0, rotation: -6, hat: false,
-      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, cropBottom: 0.15, bottomFade: 0.06, feather: 0.1, hatSide: -1 },
-    { src: "dino-gesicht-2.png", size: 48, offsetX: -3, offsetY: 0, rotation: 6,  hat: false,
-      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, cropBottom: 0.15, bottomFade: 0.06, feather: 0.1, hatSide: 1 }
+    { src: "dino-gesicht-1.png", size: 48, offsetX: 3,  offsetY: -2, rotation: -6, hat: false,
+      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, cropBottom: 0.15, jawStart: 0.6, jawWidth: 0.5, feather: 0.1, hatSide: -1 },
+    { src: "dino-gesicht-2.png", size: 48, offsetX: -3, offsetY: -2, rotation: 6,  hat: false,
+      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, cropBottom: 0.15, jawStart: 0.6, jawWidth: 0.5, feather: 0.1, hatSide: 1 }
   ],
   // Mütze: scale = Größe · offsetX/offsetY = verschieben · tilt = zusätzliche Neigung in Grad
   // overhang = wie weit der Fellrand seitlich über den Kopf ragt
@@ -875,7 +875,7 @@ const Game = (() => {
     drawHead(0, x, top, pose);
     drawHead(1, x, top, pose);
   }
-  // Gesicht wird einmal als weich ausgeschnittenes Oval vorbereitet (oben gerade abgeschnitten)
+  // Gesicht: oben Oval (Platz für die Mütze), unten Kiefer- und Kinnform (kein Foto-Hals), weicher Rand
   const faceCache = new WeakMap();
   function faceSprite(img, f, fc) {
     const hit = faceCache.get(img); if (hit) return hit;
@@ -885,24 +885,26 @@ const Game = (() => {
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
     const z = fc.zoom || 1, dw = cw * z, dh = img.width ? dw * img.height / img.width : dw;
     g.drawImage(img, (cw - dw) / 2 + (fc.imgX || 0) * RES, (ch - dh) / 2 + (fc.imgY || 0) * RES, dw, dh);
-    // weicher ovaler Rand statt Kreis mit Linie
-    g.globalCompositeOperation = "destination-in";
-    const fe = Math.min(0.5, Math.max(0.02, fc.feather ?? 0.12)), r = cw / 2;
-    g.save(); g.translate(cw / 2, ch / 2); g.scale(1, ch / cw);
-    const m = g.createRadialGradient(0, 0, r * (1 - fe), 0, 0, r);
-    m.addColorStop(0, "#000"); m.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = m; g.fillRect(-r, -r, cw, cw); g.restore();
-    // oberen Teil (Mütze aus dem Foto) wegschneiden – die gezeichnete Mütze deckt die Kante ab
+
+    // Maske zeichnen
+    const m = document.createElement("canvas"); m.width = cw; m.height = ch;
+    const mg = m.getContext("2d");
+    const fe = Math.min(0.5, Math.max(0.02, fc.feather ?? 0.1)), blur = Math.max(1, cw * fe * 0.5);
+    const cx = cw / 2, cy = ch / 2, rx = cw / 2 - blur, ry = ch / 2 - blur;
+    const chinY = ch * (1 - (fc.cropBottom || 0)) - blur * 0.5;
+    const jawY = ch * (fc.jawStart ?? 0.6), jw = rx * (fc.jawWidth ?? 0.5);
+    const ang = Math.asin(Math.max(-0.999, Math.min(0.999, (jawY - cy) / ry)));
+    const xr = cx + rx * Math.cos(ang), xl = cx - rx * Math.cos(ang);
+    mg.translate(-cw * 3, 0);                       // Form außerhalb zeichnen, nur der weiche Schatten landet im Bild
+    mg.shadowColor = "#000"; mg.shadowBlur = blur; mg.shadowOffsetX = cw * 3;
+    mg.beginPath();
+    mg.ellipse(cx, cy, rx, ry, 0, Math.PI - ang, 2 * Math.PI + ang);   // oberer Bogen (Kopf + Mütze)
+    mg.bezierCurveTo(xr, jawY + (chinY - jawY) * 0.55, cx + jw, chinY, cx, chinY);   // rechte Wange → Kinn
+    mg.bezierCurveTo(cx - jw, chinY, xl, jawY + (chinY - jawY) * 0.55, xl, jawY);    // Kinn → linke Wange
+    mg.closePath(); mg.fillStyle = "#000"; mg.fill();
+
+    g.globalCompositeOperation = "destination-in"; g.drawImage(m, 0, 0);
     if (fc.cropTop) { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fillRect(0, 0, cw, Math.round(ch * fc.cropTop)); }
-        // unteren Teil (Hals aus dem Foto) weich wegschneiden
-    if (fc.cropBottom) {
-      const yb = Math.round(ch * (1 - fc.cropBottom)), fade = Math.max(1, Math.round(ch * (fc.bottomFade ?? 0.06)));
-      const gb = g.createLinearGradient(0, yb - fade, 0, yb);
-      gb.addColorStop(0, "rgba(0,0,0,0)"); gb.addColorStop(1, "#000");
-      g.globalCompositeOperation = "destination-out";
-      g.fillStyle = gb; g.fillRect(0, yb - fade, cw, fade);
-      g.fillStyle = "#000"; g.fillRect(0, yb, cw, ch - yb);
-    }
     faceCache.set(img, c); return c;
   }
   function drawHead(i, x, top, pose) {
