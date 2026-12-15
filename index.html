@@ -1065,22 +1065,39 @@ const FX = (() => {
   const cfg = window.GAME_CONFIG, $ = (s) => document.querySelector(s), fmt = Highscores.fmt;
   const screens = { start: $("#screen-start"), over: $("#screen-over"), scores: $("#screen-scores"), qr: $("#screen-qr") };
   const LS_PLAYER = "dinoXmas.player", LS_BEST = "dinoXmas.best";
-  // ---------- Namensfilter ----------
+// ---------- Namensfilter ----------
   // Dürfen NIRGENDS im Namen vorkommen (auch nicht als Teil eines Wortes)
   const BAD_PARTS = [
-    // sexuell
-    "fick","fuck","fuk","porn","sex","penis","pimmel","schwanz","muschi","fotze","vagina","titten","tits","boob",
-    "wichs","wixx","wixer","blowjob","dildo","orgasm","nackt","nude","nutte","hure","whore","slut","schlampe",
-    "sperma","ejakul","erektion","vergewalt","kinderporn","paedo","pedo","inzest","milf","hentai","onlyfans","bdsm","cunt","pussy","horny",
-    // Beleidigungen & Diskriminierung
-    "arsch","asshole","scheiss","shit","bitch","bastard","spast","missgeburt","mistgeburt","behindert","retard","idiot",
-    "neger","nigger","nigga","kanake","zigeuner","schwuchtel","faggot",
-    // rechtsextrem
-    "nazi","hitler","heilhitler","siegheil","hakenkreuz","swastika","holocaust","auschwitz","gaskammer","endsieg",
-    "fuehrer","fuhrer","reichsbuerger","nsdap","whitepower","whitepride","wpww","auslaenderraus","judensau","rassenkrieg","kkk","1488","hh88"
+    // sexuell – deutsch
+    "fick","bumsen","poppen","voegeln","pimmel","schniedel","schwanz","muschi","fotze","titte","nippel","wichs","wixx","wixer",
+    "arschfick","notgeil","dauergeil","nutte","hure","schlampe","bordell","prostitu","sperma","ejakul","erektion","nackt",
+    "vergewalt","kinderporn","paedo","pedo","inzest","sodomie","zoophil","nymphoman","anal","stripper",
+    // sexuell – englisch
+    "fuck","porn","sex","penis","vagina","pussy","tits","boob","cunt","twat","dildo","orgasm","nude","nudes","horny","milf",
+    "hentai","onlyfans","bdsm","blowjob","handjob","rimjob","deepthroat","jerkoff","wanker","wanking","jizz","cumshot",
+    "creampie","gangbang","threesome","cocksucker","butthole","buttplug","boner","whore","slut","skank","shemale","nsfw",
+    // Beleidigungen – deutsch
+    "arsch","scheiss","kacke","hurensohn","pisser","spast","schwul","spacko","missgeburt","mistgeburt","behindert","behindi","idiot","trottel",
+    "penner","drecks","hackfresse","fresse","schwuchtel","tunte","transe","kanake","kanack","zigeuner","neger","polacke",
+    "itaker","kuemmeltuerk","schlitzauge",
+    // Beleidigungen – englisch
+    "asshole","dumbass","jackass","smartass","shit","bitch","bastard","retard","faggot","tranny","nigger","nigga",
+    "chink","spic","kike","wetback","bollocks","bellend","motherf","incel",
+    // rechtsextrem, Szene-Codes & Unwörter
+    "nazi","hitler","heilhitler","siegheil","hakenkreuz","swastika","holocaust","auschwitz","gaskammer","vergas","endsieg",
+    "fuehrer","fuhrer","drittesreich","reichsbuerger","reichsflagge","schwarzweissrot","nsdap","arier","aryan","herrenrasse",
+    "volksverraeter","luegenpresse","umvolkung","remigration","auslaenderraus","judensau","rassenkrieg","skinhead",
+    "whitepower","whitepride","wpww","bloodandhonour","bloodhonour","blutundehre","combat18","kkk","1488","hh88",
+    // Gewalt, Terror, Drogen
+    "terror","jihad","dschihad","taliban","alqaida","amok","moerder","suizid","selbstmord","kokain","heroin"
   ];
-  // Nur als eigenständiges Wort verboten (sonst würden harmlose Namen blockiert)
-  const BAD_TOKENS = ["hh","ss","anal","cock","rape","cum","kys","opfer","mongo","c18","zog","npd"];
+  // Nur als eigenständiges Wort verboten (als Teil eines Wortes oft harmlos, z. B. "Klasse", "Killian", "Fukuda")
+  const BAD_TOKENS = [
+    "hh","ss","heil","anal","anus","cock","dick","prick","knob","wank","rape","cum","ass","hoe","thot","fag","dyke","homo",
+    "fuk","paki","depp","opfer","mongo","lappen","geil","puff","moese","xxx","kys","kill","koks","crack","meth","c18","zog","npd"
+  ];
+  // Verbotene Zahlen, wenn sie als eigene Zahl stehen (1988 bleibt erlaubt)
+  const BAD_NUMBERS = ["88", "1488", "69"];
 
   const deUml = (s) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
   const leet = (s, one) => s.replace(/0/g, "o").replace(/1/g, one).replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t").replace(/[ ._-]/g, "");
@@ -1092,11 +1109,12 @@ const FX = (() => {
   };
   const BAD_FORMS = [...new Set(BAD_PARTS.flatMap(forms))];
   const BAD_TOKEN_SET = new Set(BAD_TOKENS.flatMap((t) => [leet(deUml(t), "i"), leet(deUml(t), "l")]));
+  const BAD_NUM_RE = new RegExp("(^|\\D)(" + BAD_NUMBERS.join("|") + ")(\\D|$)");
   function isBadName(n) {
     if (forms(n).some((f) => BAD_FORMS.some((w) => f.includes(w)))) return true;
     const tokens = deUml(n).split(/[ ._-]+/).filter(Boolean);
-    if (tokens.some((t) => BAD_TOKEN_SET.has(leet(t, "i")) || BAD_TOKEN_SET.has(leet(t, "l")))) return true;
-    if (/(^|\D)(88|1488)(\D|$)/.test(n)) return true;   // 88 / 1488 als eigene Zahl (1988 bleibt erlaubt)
+    if (tokens.some((t) => BAD_TOKEN_SET.has(leet(t, "i")) || BAD_TOKEN_SET.has(leet(t, "l")) || BAD_TOKEN_SET.has(squash(leet(t, "i"))))) return true;
+    if (BAD_NUM_RE.test(n)) return true;
     return false;
   }
   const QUIPS = [
