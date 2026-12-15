@@ -203,15 +203,23 @@ window.GAME_CONFIG = {
   SUPABASE_KEY: "sb_publishable_wd7apx3udNkiVez4ZWXsjw_IKwAaYKD",
   ASSET_VERSION: 3,   // nach Austausch der Gesichter um 1 erhöhen
 
-  // Die zwei Köpfe des Dinos (Kopf 1 = links, Kopf 2 = rechts). Jeder einzeln einstellbar:
-  // size = Breite in Spielpixeln · offsetX: + rechts / − links · offsetY: + runter / − hoch
-  // rotation = Neigung in Grad · hat = Weihnachtsmütze auf diesem Kopf (true/false)
+// Die zwei Köpfe des Dinos (Kopf 1 = links, Kopf 2 = rechts). Jeder einzeln einstellbar:
+  // size     = Breite in Spielpixeln · offsetX: + rechts / − links · offsetY: + runter / − hoch
+  // rotation = Neigung in Grad · hat = gezeichnete Weihnachtsmütze (true/false)
+  // zoom     = Foto vergrößern · imgX/imgY = Foto im Ausschnitt verschieben (imgY − = Foto nach oben)
+  // aspect   = Höhe/Breite des Gesichts-Ovals (1 = rund, 1.15 = leicht oval)
+  // cropTop  = Anteil oben, der abgeschnitten wird (entfernt die Mütze aus dem Foto) – 0 bis 0.45
+  // feather  = Weichheit des Rands (0.02 = scharf, 0.2 = sehr weich)
+  // hatSide  = Richtung der Mützenspitze: -1 = links, 1 = rechts
   FACES: [
-    {  src: "dino-gesicht-1.png", size: 46, offsetX: 0, offsetY: 0, rotation: -6, hat: true, circle: true, zoom: 2.0, imgX: 0, imgY: 0 },
-    { src: "dino-gesicht-2.png", size: 46, offsetX: 0, offsetY: 0, rotation: 6,  hat: true, circle: true, zoom: 2.0, imgX: 0, imgY: 0 }
+    { src: "dino-gesicht-1.png", size: 46, offsetX: 0, offsetY: 0, rotation: -6, hat: true,
+      zoom: 2.0, imgX: 0, imgY: 0, aspect: 1.12, cropTop: 0.26, feather: 0.12, hatSide: -1 },
+    { src: "dino-gesicht-2.png", size: 46, offsetX: 0, offsetY: 0, rotation: 6,  hat: true,
+      zoom: 2.0, imgX: 0, imgY: 0, aspect: 1.12, cropTop: 0.26, feather: 0.12, hatSide: 1 }
   ],
-  // Mütze: sitzt AUF dem Kopf, damit die Gesichter frei bleiben (offsetY negativ = höher)
-  HAT: { scale: 0.9, offsetX: 0, offsetY: 0 },
+  // Mütze: scale = Größe · offsetX/offsetY = verschieben · tilt = zusätzliche Neigung in Grad
+  // overhang = wie weit der Fellrand seitlich über den Kopf ragt
+  HAT: { scale: 1.0, offsetX: 0, offsetY: 0, tilt: 0, overhang: 0.1 },
   SHOW_SCARF: true,
   LEADERBOARD_SIZE: 10
 };
@@ -534,7 +542,7 @@ const Game = (() => {
   const NO_POSE = { bob: [0, 0], tilt: 0 };
   function headGeom(i, x, top, pose = NO_POSE) {
     const fc = (cfg.FACES && cfg.FACES[i]) || {}, img = faces[i], w = fc.size || 46;
-    const h = fc.circle ? w : (img && img.width ? w * img.height / img.width : w);
+    const h = fc.mask === false ? (img && img.width ? w * img.height / img.width : w) : w * (fc.aspect || 1);
     return {
       cx: Math.round(x + HEAD_BASE[i].dx + (fc.offsetX || 0)),
       cy: Math.round(top + 6 - h / 2 + (fc.offsetY || 0) + pose.bob[i]),
@@ -844,32 +852,74 @@ const Game = (() => {
     drawHead(0, x, top, pose);
     drawHead(1, x, top, pose);
   }
+  // Gesicht wird einmal als weich ausgeschnittenes Oval vorbereitet (oben gerade abgeschnitten)
+  const faceCache = new WeakMap();
+  function faceSprite(img, f, fc) {
+    const hit = faceCache.get(img); if (hit) return hit;
+    const RES = 4, cw = Math.round(f.w * RES), ch = Math.round(f.h * RES);
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    const z = fc.zoom || 1, dw = cw * z, dh = img.width ? dw * img.height / img.width : dw;
+    g.drawImage(img, (cw - dw) / 2 + (fc.imgX || 0) * RES, (ch - dh) / 2 + (fc.imgY || 0) * RES, dw, dh);
+    // weicher ovaler Rand statt Kreis mit Linie
+    g.globalCompositeOperation = "destination-in";
+    const fe = Math.min(0.5, Math.max(0.02, fc.feather ?? 0.12)), r = cw / 2;
+    g.save(); g.translate(cw / 2, ch / 2); g.scale(1, ch / cw);
+    const m = g.createRadialGradient(0, 0, r * (1 - fe), 0, 0, r);
+    m.addColorStop(0, "#000"); m.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = m; g.fillRect(-r, -r, cw, cw); g.restore();
+    // oberen Teil (Mütze aus dem Foto) wegschneiden – die gezeichnete Mütze deckt die Kante ab
+    if (fc.cropTop) { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fillRect(0, 0, cw, Math.round(ch * fc.cropTop)); }
+    faceCache.set(img, c); return c;
+  }
   function drawHead(i, x, top, pose) {
     const img = faces[i]; if (!img) return;
     const f = headGeom(i, x, top, pose), fc = (cfg.FACES && cfg.FACES[i]) || {};
     ctx.save(); ctx.translate(f.cx, f.cy); ctx.rotate(f.rot);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    if (fc.circle) {
-      const z = fc.zoom || 1, dw = f.w * z, dh = img.width ? dw * img.height / img.width : dw;
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, f.w / 2, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(img, -dw / 2 + (fc.imgX || 0), -dh / 2 + (fc.imgY || 0), dw, dh);
-      ctx.restore();
-      ctx.strokeStyle = "#22762f"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, f.w / 2, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      ctx.drawImage(img, -f.w / 2, -f.h / 2, f.w, f.h);
-    }
-    if (fc.hat !== false) drawHat(f);
+    if (fc.mask === false) ctx.drawImage(img, -f.w / 2, -f.h / 2, f.w, f.h);
+    else ctx.drawImage(faceSprite(img, f, fc), -f.w / 2, -f.h / 2, f.w, f.h);
+    if (fc.hat !== false) drawHat(f, fc, i);
     ctx.restore(); ctx.imageSmoothingEnabled = false;
   }
-  function drawHat(f) {
-    const hat = cfg.HAT || {}, s = f.w * (hat.scale || 0.9);
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawHat(f, fc, i) {
+    const hat = cfg.HAT || {}, sc = hat.scale || 1, side = fc.hatSide || (i === 0 ? -1 : 1);
+    const rx = f.w / 2, ry = f.h / 2;
+    // Fellrand sitzt genau auf der Schnittkante des Fotos
+    const cutY = -ry + f.h * (fc.mask === false ? 0.12 : (fc.cropTop || 0));
+    const t = Math.min(0.95, Math.abs(cutY / ry)), headHalf = rx * Math.sqrt(1 - t * t);
+    const bw = Math.max(f.w * 0.62, headHalf * 2 * (1 + (hat.overhang ?? 0.1))) * sc;
+    const bh = f.w * 0.17 * sc, hh = f.w * 0.62 * sc;
     ctx.save();
-    ctx.translate(-f.w * 0.05 + (hat.offsetX || 0), -f.h / 2 - s * 0.04 + (hat.offsetY || 0)); ctx.rotate(-0.3);
-    const bw = s * 0.66, hh = s * 0.55;
-    ctx.fillStyle = COL.red; ctx.beginPath(); ctx.moveTo(-bw / 2, 0); ctx.lineTo(-bw * 0.8, -hh); ctx.quadraticCurveTo(bw * 0.15, -hh * 0.95, bw / 2, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = COL.snow; ctx.fillRect(-bw / 2 - 3, -s * 0.07, bw + 6, s * 0.14); circle(-bw * 0.8, -hh, s * 0.1);
+    ctx.translate(hat.offsetX || 0, cutY + bh * 0.2 + (hat.offsetY || 0));
+    ctx.rotate(side * 0.1 + (hat.tilt || 0) * Math.PI / 180);
+    // Mützenspitze (hängt zur Außenseite)
+    ctx.save(); ctx.scale(side, 1);
+    const grad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+    grad.addColorStop(0, "#e63946"); grad.addColorStop(0.55, COL.red); grad.addColorStop(1, "#8a0a12");
+    ctx.fillStyle = grad; ctx.beginPath();
+    ctx.moveTo(-bw * 0.44, 0);
+    ctx.bezierCurveTo(-bw * 0.40, -hh * 0.70, -bw * 0.10, -hh * 1.02, bw * 0.28, -hh * 0.98);
+    ctx.quadraticCurveTo(bw * 0.56, -hh * 0.92, bw * 0.66, -hh * 0.58);
+    ctx.quadraticCurveTo(bw * 0.44, -hh * 0.66, bw * 0.30, -hh * 0.52);
+    ctx.quadraticCurveTo(bw * 0.42, -hh * 0.25, bw * 0.44, 0);
+    ctx.closePath(); ctx.fill();
+    // Bommel
+    const pr = f.w * 0.1 * sc, px = bw * 0.66, py = -hh * 0.58;
+    const pg = ctx.createRadialGradient(px - pr * 0.35, py - pr * 0.35, pr * 0.1, px, py, pr);
+    pg.addColorStop(0, "#ffffff"); pg.addColorStop(1, "#cfdceb");
+    ctx.fillStyle = pg; circle(px, py, pr);
+    ctx.restore();
+    // weißer Fellrand (verdeckt die Schnittkante)
+    const bg = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
+    bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#d3dfec");
+    ctx.fillStyle = bg; roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill();
     ctx.restore();
   }
 
