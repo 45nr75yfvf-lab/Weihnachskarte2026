@@ -212,8 +212,10 @@ window.GAME_CONFIG = {
   // feather  = Weichheit des Rands (0.02 = scharf, 0.2 = sehr weich)
   // hatSide  = Richtung der Mützenspitze: -1 = links, 1 = rechts
   FACES: [
-        { src: "dino-gesicht-1.png", size: 48, offsetX: 3,  offsetY: 10, rotation: -6, hat: false, mask: false },
-    { src: "dino-gesicht-2.png", size: 48, offsetX: -3, offsetY: 10, rotation: 6,  hat: false, mask: false }
+           { src: "dino-gesicht-1.png", size: 48, offsetX: 3,  offsetY: 12, rotation: -6, hat: false,
+      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, feather: 0.1, hatSide: -1 },
+    { src: "dino-gesicht-2.png", size: 48, offsetX: -3, offsetY: 12, rotation: 6,  hat: false,
+      zoom: 1.5, imgX: 0, imgY: 0, aspect: 1.35, cropTop: 0, feather: 0.1, hatSide: 1 }
   ],
   // Mütze: scale = Größe · offsetX/offsetY = verschieben · tilt = zusätzliche Neigung in Grad
   // overhang = wie weit der Fellrand seitlich über den Kopf ragt
