@@ -705,31 +705,54 @@ const Game = (() => {
     F(cx - 2, y - 8, 4, 8, c.wall); F(cx - 3, y - 10, 6, 2, c.dome);
     F(cx - 1, y - 18, 2, 8, "#f4c430"); F(cx - 3, y - 15, 6, 2, "#f4c430");
   }
-  function drawMole(x) {
+ function drawMole(x) {
     const b = QUAY;
     // Hafenmole mit Lichtern
     F(x - 70, b - 6, 140, 6, "#6b7787"); F(x - 70, b - 7, 140, 2, "#f4f8fd");
     for (let i = 0; i < 7; i++) { const on = (Math.floor(animT * 2) + i) % 2 === 0; F(x - 64 + i * 20, b - 11, 2, 4, "#2b2f36"); F(x - 65 + i * 20, b - 13, 4, 2, on ? "#ffe08a" : "#6b6b55"); }
-    // Moleturm: Stahl-Gitterturm mit Aussichtsplattform
-    const tx = x - 12, HT = 84, base = b - 6, top = base - HT;
-    const L = (t) => tx + 5 * t, R2 = (t) => tx + 24 - 5 * t;
-    ctx.strokeStyle = "#a4b0bf"; ctx.lineWidth = 2; ctx.beginPath();
-    ctx.moveTo(L(0), base); ctx.lineTo(L(1), top); ctx.moveTo(R2(0), base); ctx.lineTo(R2(1), top);
-    for (let k = 0; k < 6; k++) {
-      const t0 = k / 6, t1 = (k + 1) / 6, y0 = base - HT * t0, y1 = base - HT * t1;
-      ctx.moveTo(L(t0), y0); ctx.lineTo(R2(t1), y1); ctx.moveTo(R2(t0), y0); ctx.lineTo(L(t1), y1);
+
+    // Moleturm: gerader Stahlrahmen, 9 Ebenen, geschwungene Wendeltreppe, 2 Aussichtsplattformen
+    const TW = 20, tx = Math.round(x - TW / 2), base = b - 6, HT = 90, top = base - HT;
+    const LV = 9, lh = HT / LV, MID = 5;                       // MID = Ebene der unteren Plattform
+    const steel = "#e3e8ee", steelD = "#8f9bab", steelB = "#5f6b7c", snow = "#f4f8fd";
+
+    // hintere Stützen (Tiefe)
+    F(tx + 4, top - 3, 2, HT + 3, steelB); F(tx + TW + 3, top - 3, 2, HT + 3, steelB);
+    // geschwungene Treppe: S-Bögen von Ebene zu Ebene
+    ctx.strokeStyle = "#aeb8c5"; ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k < LV; k++) {
+      const y0 = base - k * lh, y1 = y0 - lh, l = tx + 3, r = tx + TW - 1;
+      const a = k % 2 ? r : l, c = k % 2 ? l : r;
+      ctx.moveTo(a, y0); ctx.bezierCurveTo(a, y0 - lh * 0.65, c, y1 + lh * 0.65, c, y1);
     }
     ctx.stroke();
-    F(tx - 4, top - 3, 32, 3, "#7f8b99"); F(tx - 4, top - 4, 32, 1, "#f4f8fd"); F(tx - 4, top - 11, 32, 1, "#7f8b99");
-    for (let px = tx - 4; px <= tx + 27; px += 5) F(px, top - 11, 1, 8, "#7f8b99");
-    F(tx + 11, top - 26, 2, 15, "#7f8b99");
+    // Ebenen (Stockwerke)
+    for (let k = 1; k < LV; k++) F(tx, Math.round(base - k * lh), TW + 4, 2, steelD);
+    // vordere Stützen
+    F(tx, top, 2, HT, steel); F(tx + TW, top, 2, HT, steel);
+
+    // untere Aussichtsplattform (kragt seitlich aus)
+    const my = Math.round(base - MID * lh);
+    F(tx - 7, my, TW + 16, 3, steel); F(tx - 7, my - 1, TW + 16, 1, snow);
+    for (let px = tx - 7; px <= tx + TW + 8; px += 4) F(px, my - 6, 1, 6, steelD);
+    F(tx - 7, my - 7, TW + 16, 1, steel);
+
+    // obere Aussichtsplattform
+    F(tx - 9, top - 3, TW + 20, 4, steel); F(tx - 9, top - 4, TW + 20, 1, snow);
+    for (let px = tx - 9; px <= tx + TW + 10; px += 4) F(px, top - 11, 1, 7, steelD);
+    F(tx - 9, top - 12, TW + 20, 2, steel); F(tx - 9, top - 13, TW + 20, 1, snow);
+
+    // Mast mit Weihnachtsstern
+    F(x - 1, top - 26, 2, 14, steelD);
     const tw = 0.6 + 0.4 * Math.abs(Math.sin(animT * 2));
-    ctx.fillStyle = `rgba(255,214,90,${(0.25 * tw).toFixed(2)})`; circle(tx + 12, top - 29, 9);
-    F(tx + 11, top - 34, 3, 9, "#f4c430"); F(tx + 8, top - 31, 9, 3, "#f4c430");
+    ctx.fillStyle = `rgba(255,214,90,${(0.25 * tw).toFixed(2)})`; circle(x, top - 30, 9);
+    F(x - 1, top - 35, 3, 9, "#f4c430"); F(x - 4, top - 32, 9, 3, "#f4c430");
+
+    // Lichterketten an den vorderen Stützen
     for (let k = 1; k < 9; k++) {
-      const t = k / 9, on = (Math.floor(animT * 3) + k) % 3 !== 0;
-      F(L(t) - 1, base - HT * t - 1, 3, 3, on ? LIGHTS[k % 4] : "#4a5260");
-      F(R2(t) - 2, base - HT * t - 1, 3, 3, on ? LIGHTS[(k + 2) % 4] : "#4a5260");
+      const y = Math.round(base - HT * k / 9) - 4, on = (Math.floor(animT * 3) + k) % 3 !== 0;
+      F(tx - 1, y, 3, 3, on ? LIGHTS[k % 4] : "#4a5260");
+      F(tx + TW - 1, y, 3, 3, on ? LIGHTS[(k + 2) % 4] : "#4a5260");
     }
   }
   // Verschneite Uferpromenade mit Geländer, Laternen, Bäumen und Lichterketten
