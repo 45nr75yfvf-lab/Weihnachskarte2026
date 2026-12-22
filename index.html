@@ -716,63 +716,88 @@ const Game = (() => {
     F(cx - 2, y - 8, 4, 8, c.wall); F(cx - 3, y - 10, 6, 2, c.dome);
     F(cx - 1, y - 18, 2, 8, "#f4c430"); F(cx - 3, y - 15, 6, 2, "#f4c430");
   }
-   function drawMole(xIn) {
-    const x = Math.round(xIn), b = QUAY, base = b - 6;
-    const steel = "#eef2f6", mid = "#aab6c5", dark = "#536074", snow = "#ffffff";
-    const lvl = (k) => k >= 9 ? base - 96 : base - k * 10;   // Höhe der Ebenen 0–9
+     function drawMole(xIn) {
+    const x = Math.round(xIn), b = QUAY, base = b - 20, L = x - 17;   // L = linke Turmkante
+    const LH = 10, LEVELS = 9, top = base - LEVELS * LH;              // Höhe je Ebene, Anzahl Ebenen
+    const steel = "#dfe6ee", mid = "#a3b0c0", dark = "#55627a", snow = "#ffffff";
+    const line = (x0, y0, x1, y1, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); ctx.fill(); };
 
-    // Hafenmole mit Lichtern
-    F(x - 70, b - 6, 140, 6, "#6b7787"); F(x - 70, b - 7, 140, 2, "#f4f8fd");
-    for (let i = 0; i < 7; i++) { const on = (Math.floor(animT * 2) + i) % 2 === 0; F(x - 64 + i * 20, b - 11, 2, 4, "#2b2f36"); F(x - 65 + i * 20, b - 13, 4, 2, on ? "#ffe08a" : "#6b6b55"); }
-
-    // Zwei kräftige Stahlpfeiler und Sockel
-    for (const px of [-9, 5]) { F(x + px, lvl(9), 4, 96, mid); F(x + px, lvl(9), 1, 96, steel); F(x + px + 3, lvl(9), 1, 96, dark); }
-    F(x - 15, base - 3, 30, 3, dark); F(x - 15, base - 4, 30, 1, snow);
-
-    // Geschwungene Treppenläufe: hintere dunkel, vordere hell
-    const flight = (k, front) => {
-      const y0 = lvl(k), rise = y0 - lvl(k + 1);
-      for (let i = 0; i < 10; i++) {
-        const t = (i + 0.5) / 10, y = y0 - rise * t * t * (3 - 2 * t), sx = k % 2 ? x + 8 - i * 2 : x - 10 + i * 2;
-        F(sx, y, 2, 2, front ? steel : mid); F(sx, y + 2, 2, 1, dark);
-        F(sx, y - 4, 2, 1, front ? mid : dark);
-        if (i % 3 === 1) F(sx, y - 3, 1, 3, dark);
+    // Glatter Steg: Seitenwand, Weg, Schneeränder
+    poly([[L, base], [L + 5, base], [L - 6, b], [L - 14, b]], "#5d6a7c");
+    poly([[L - 24, base], [L, base], [L - 14, b], [L - 70, b]], "#8c98a8");
+    poly([[L - 24, base], [L - 20, base], [L - 61, b], [L - 70, b]], snow);
+    poly([[L - 3, base], [L, base], [L - 14, b], [L - 21, b]], snow);
+    const rail = (x0, x1) => {   // Geländer, nach hinten kleiner
+      for (let i = 0; i <= 5; i++) {
+        const t = (i / 5) * (i / 5), px = x0 + (x1 - x0) * t, py = base + (b - base) * t;
+        line(px, py, px, py - 5 - 6 * t, "#2f3a48", 1);
       }
+      line(x0, base - 5, x1, b - 11, steel, 1); line(x0, base - 2.5, x1, b - 5.5, mid, 0.6);
     };
-    for (let k = 1; k < 9; k += 2) flight(k, false);
-    for (let k = 0; k < 9; k += 2) flight(k, true);
+    rail(L - 24, L - 70);
 
-    // Treppenabsätze abwechselnd rechts und links
-    for (let k = 1; k < 8; k++) {
-      const y = lvl(k), r = k % 2 === 1, lx = r ? x + 9 : x - 16;
-      F(lx, y, 7, 2, steel); F(lx, y + 2, 7, 1, dark);
-      F(lx, y - 5, 7, 1, mid); F(r ? lx + 6 : lx, y - 4, 1, 4, mid);
+    // Betonsockel auf Pfählen im Wasser
+    for (const px of [20, 25, 30]) F(L + px, base + 3, 2, 9, "#2f3a48");
+    F(L - 2, base, 36, 4, "#7c8796"); F(L - 2, base + 3, 36, 1, "#4d596a"); F(L - 2, base - 1, 36, 1, snow);
+    rail(L, L - 14);
+
+    // Mast mit Seilen und geschwungenem Dach
+    F(L - 9, base - 46, 2, 46, mid);
+    line(L - 8, base - 44, L - 24, base - 17, mid, 0.5); line(L - 8, base - 44, L + 1, base - 30, mid, 0.5);
+    ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L - 28, base - 16);
+    for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(L - 24 + i * 9, base - 21, L - 19 + i * 9, base - 16);
+    ctx.stroke();
+    ctx.strokeStyle = snow; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L - 28, base - 17.5);
+    for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(L - 24 + i * 9, base - 22.5, L - 19 + i * 9, base - 17.5);
+    ctx.stroke();
+
+    // Stahlgerüst: Kreuzverstrebungen, Ebenen, Treppenabsätze
+    for (let k = 0; k < LEVELS; k++) {
+      const y0 = base - k * LH, y1 = y0 - LH;
+      for (const [a, c] of [[1, 9], [9, 17], [17, 26]]) {
+        line(L + a, y0, L + c, y1, "rgba(163,176,192,0.55)", 0.6);
+        line(L + c, y0, L + a, y1, "rgba(163,176,192,0.55)", 0.6);
+      }
+      F(L, y1, 27, 1, mid); F(L + 17, y1, 9, 2, dark);
     }
+    // Wendeltreppe rechts: hintere Hälfte dunkel, vordere hell
+    const cx = L + 29;
+    F(cx, top, 1, base - top, dark);
+    for (const front of [false, true]) for (let s = 0; s < LEVELS * LH; s += 0.5) {
+      const a = s / LH * Math.PI * 2;
+      if ((Math.cos(a) > 0) === front) F(cx - 1 + 4.5 * Math.sin(a), base - s - 2, 3, 2, front ? steel : dark);
+    }
+    // Senkrechte Stützen
+    for (const px of [0, 8, 16, 25]) F(L + px, top, px === 0 || px === 25 ? 2 : 1, base - top, steel);
 
-    // Aussichtsplattform mit Geländer, Schnee und Lichterkette
-    const deck = (y, half) => {
-      F(x - half, y, half * 2, 3, steel); F(x - half, y + 3, half * 2, 1, dark);
-      for (let px = -half; px < half; px += 5) F(x + px, y - 6, 1, 6, mid);
-      F(x + half - 1, y - 6, 1, 6, mid);
-      F(x - half, y - 4, half * 2, 1, dark); F(x - half, y - 7, half * 2, 1, steel); F(x - half, y - 8, half * 2, 1, snow);
-      for (let i = 0, px = -half + 2; px < half - 1; px += 6, i++) {
-        const on = (Math.floor(animT * 3) + i) % 3 !== 0;
-        F(x + px, y + 4, 2, 2, on ? LIGHTS[i % 4] : "#4a5260");
-      }
-    };
-    deck(lvl(8), 18);
-    const top = lvl(9);
+    // Lamellenverkleidung im oberen Teil
+    const lb = base - 56;
+    ctx.fillStyle = "rgba(85,98,122,0.45)"; ctx.fillRect(L, top + 4, 35, lb - top - 4);
+    for (let y = top + 4; y < lb; y += 2) F(L, y, y > lb - 4 ? 33 : 35, 1, "rgba(223,230,238,0.6)");
+
+    // Senkrechter Schriftzug
+    F(L + 2, base - 86, 6, 81, "rgba(20,34,60,0.75)");
+    ctx.save(); ctx.translate(L + 5.5, base - 45.5); ctx.rotate(-Math.PI / 2);
+    ctx.font = '5px "Press Start 2P", monospace'; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffe7a3"; ctx.fillText("FRIEDRICHSHAFEN", 0, 0); ctx.restore();
+
     // Zwei Besucher mit Weihnachtsmützen
-    for (const [px, c] of [[-13, "#1d6fb8"], [12, "#2d8a3e"]]) {
-      F(x + px, top - 7, 3, 7, c); F(x + px, top - 10, 3, 3, "#f0c9a4"); F(x + px, top - 12, 3, 2, "#d62828");
+    for (const [px, c] of [[11, "#1d6fb8"], [21, "#2d8a3e"]]) {
+      F(L + px, top - 6, 3, 6, c); F(L + px, top - 9, 3, 3, "#f0c9a4"); F(L + px, top - 11, 3, 2, "#d62828");
     }
-    deck(top, 22);
-
-    // Mast mit Weihnachtsstern
-    F(x - 1, top - 18, 2, 18, mid);
-    const tw = 0.6 + 0.4 * Math.abs(Math.sin(animT * 2));
-    ctx.fillStyle = `rgba(255,214,90,${(0.25 * tw).toFixed(2)})`; circle(x, top - 21, 9);
-    F(x - 1, top - 26, 3, 9, "#f4c430"); F(x - 4, top - 23, 9, 3, "#f4c430");
+    // Aussichtsplattform in Turmbreite mit Geländer
+    F(L, top, 34, 3, steel); F(L, top + 3, 33, 1, dark);
+    for (let px = 0; px < 34; px += 4) F(L + px, top - 6, 1, 6, mid);
+    F(L, top - 4, 34, 1, dark); F(L, top - 7, 34, 1, steel); F(L + 1, top - 8, 31, 1, snow); F(L + 34, top - 6, 1, 8, steel);
+    // Zwei Strahler rechts
+    line(L + 34, top - 3, L + 40, top - 5, mid, 1); F(L + 39, top - 6, 3, 2, "#ffe7a3");
+    line(L + 34, top + 4, L + 38, top + 3, mid, 1); F(L + 37, top + 2, 3, 2, "#ffe7a3");
+    // Lichterkette am Geländer
+    for (let i = 0; i < 6; i++) {
+      const on = (Math.floor(animT * 3) + i) % 3 !== 0;
+      F(L + 2 + i * 6, top - 6, 2, 2, on ? LIGHTS[i % 4] : "#4a5260");
+    }
   }
   // Verschneite Uferpromenade mit Geländer, Laternen, Bäumen und Lichterketten
   function drawPromenade() {
