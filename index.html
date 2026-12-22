@@ -283,16 +283,16 @@ const Sound = (() => {
     });
     return t - t0;
   }
+  let musicEl = null;
   function startMusic() {
-    if (!ac || musicTimer) return;
-    musicGain = ac.createGain(); musicGain.gain.value = 2.5; musicGain.connect(master);
-    loopStart = ac.currentTime + 0.15; loopLen = scheduleLoop(loopStart);
-    musicTimer = setInterval(() => { if (ac.currentTime > loopStart + loopLen - 3) { loopStart += loopLen; scheduleLoop(loopStart); } }, 500);
+    if (!musicEl) {
+      musicEl = new Audio("musik.mp3");
+      musicEl.loop = true;
+      musicEl.volume = 0.5;
+    }
+    if (musicEl.paused) musicEl.play().catch((e) => console.warn("Musik:", e));
   }
-  function stopMusic() {
-    clearInterval(musicTimer); musicTimer = null;
-    if (musicGain) { const g = musicGain; musicGain = null; g.gain.setTargetAtTime(0, ac.currentTime, 0.05); setTimeout(() => g.disconnect(), 400); }
-  }
+  function stopMusic() { if (musicEl) musicEl.pause(); }
   return {
     unlock,
     jump:   () => sfx(t => tone(420, t, 0.12, { slide: 820, vol: 0.05 })),
@@ -306,8 +306,8 @@ const Sound = (() => {
     setSfx(on) { sfxOn = on; write("dinoXmas.sfx", on); if (on) { unlock(); this.point(); } },
     setMusic(on) { musicOn = on; write("dinoXmas.music", on); if (on) unlock(); else stopMusic(); },
     get sfxOn() { return sfxOn; }, get musicOn() { return musicOn; },
-    suspend() { if (ac && ac.state === "running") ac.suspend().catch(() => {}); },
-    resume()  { if (ac && ac.state !== "running") ac.resume().catch(() => {}); }
+    suspend() { if (ac && ac.state === "running") ac.suspend().catch(() => {}); stopMusic(); },
+    resume()  { if (ac && ac.state !== "running") ac.resume().catch(() => {}); if (musicOn && musicEl) startMusic(); }
   };
 })();
 // Bei jeder Berührung prüfen, ob der Ton (wieder) freigeschaltet werden muss
