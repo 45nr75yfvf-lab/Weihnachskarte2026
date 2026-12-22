@@ -283,8 +283,9 @@ const Sound = (() => {
     });
     return t - t0;
   }
-  let musicEl = null;
+  let musicEl = null, musicHold = false;
   function startMusic() {
+    if (musicHold) return;
     if (!musicEl) {
       musicEl = new Audio("musik.mp3");
       musicEl.loop = true;
@@ -304,7 +305,9 @@ const Sound = (() => {
       [2093, 2637].forEach((f, i) => tone(f, t + 0.7 + i * 0.12, 0.5, { type: "sine", vol: 0.05 }));
     }),
     setSfx(on) { sfxOn = on; write("dinoXmas.sfx", on); if (on) { unlock(); this.point(); } },
-    setMusic(on) { musicOn = on; write("dinoXmas.music", on); if (on) unlock(); else stopMusic(); },
+       setMusic(on) { musicOn = on; musicHold = false; write("dinoXmas.music", on); if (on) unlock(); else stopMusic(); },
+    haltMusic() { musicHold = true; stopMusic(); },
+    restartMusic() { musicHold = false; if (musicEl) musicEl.currentTime = 0; if (musicOn) startMusic(); },
     get sfxOn() { return sfxOn; }, get musicOn() { return musicOn; },
     suspend() { if (ac && ac.state === "running") ac.suspend().catch(() => {}); stopMusic(); },
     resume()  { if (ac && ac.state !== "running") ac.resume().catch(() => {}); if (musicOn && musicEl) startMusic(); }
@@ -1236,7 +1239,7 @@ const FX = (() => {
   function startGame() {
     round++; show(null);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    Sound.unlock(); Sound.start();
+    Sound.restartMusic(); Sound.unlock(); Sound.start();
     runPromise = DB.configured ? DB.startRun().catch((e) => { console.warn("start_run:", e); return null; }) : Promise.resolve(null);
     Game.setPlayerName(player.name); Game.setHiScore(localBest); Game.start();
   }
@@ -1249,7 +1252,8 @@ const FX = (() => {
       return await DB.submitScore(runId, player.id, player.name, score);
     } catch (e) { return { error: e.message }; }
   }
-  async function onGameOver(score) {
+   async function onGameOver(score) {
+    Sound.haltMusic();
     const myRound = round, prevBest = localBest, isPB = score > prevBest;
     if (isPB) { localBest = score; store.set(LS_BEST, localBest); }
     const resultP = submitScore(score);
