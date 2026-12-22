@@ -242,11 +242,14 @@ const Sound = (() => {
   ];
   const BASS = ["C3","C3","C3","C3","F3","C3","D3","G3","C3","C3","C3","C3","F3","C3","G3","C3"];
   function unlock() {
+    if (!sfxOn && !musicOn) return;
+    // iPhone: Ton auch bei aktivem Stummschalter abspielen
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
     if (!ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      ac = new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
+      ac = new AC(); master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
     }
-    if (ac.state === "suspended") ac.resume();
+    if (ac.state !== "running") ac.resume().catch(() => {});
     if (musicOn) startMusic();
   }
   function tone(freq, t, dur, { type = "square", vol = 0.08, slide = null, dest = master } = {}) {
@@ -264,20 +267,15 @@ const Sound = (() => {
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = buf; g.gain.value = vol; src.connect(g).connect(master); src.start(t);
   }
-  const sfx = (fn) => { if (ac && sfxOn && ac.state === "running") fn(ac.currentTime); };
-  function scheduleLoop(t0) {
-    let t = t0;
-    for (const [n, b] of MELODY) { tone(N[n], t, b * BEAT * 0.85, { vol: 0.03, dest: musicGain }); t += b * BEAT; }
-    BASS.forEach((n, i) => {
-      const mt = t0 + i * 4 * BEAT;
-      tone(N[n], mt, BEAT * 1.8, { type: "triangle", vol: 0.07, dest: musicGain });
-      tone(N[n], mt + 2 * BEAT, BEAT * 1.8, { type: "triangle", vol: 0.07, dest: musicGain });
-    });
-    return t - t0;
-  }
+ const sfx = (fn) => {
+    if (!ac || !sfxOn) return;
+    if (ac.state === "running") { fn(ac.currentTime); return; }
+    const asked = performance.now();
+    ac.resume().then(() => { if (performance.now() - asked < 400) fn(ac.currentTime); }).catch(() => {});
+  };
   function startMusic() {
     if (!ac || musicTimer) return;
-    musicGain = ac.createGain(); musicGain.connect(master);
+    musicGain = ac.createGain(); musicGain.gain.value = 2.5; musicGain.connect(master);
     loopStart = ac.currentTime + 0.15; loopLen = scheduleLoop(loopStart);
     musicTimer = setInterval(() => { if (ac.currentTime > loopStart + loopLen - 3) { loopStart += loopLen; scheduleLoop(loopStart); } }, 500);
   }
@@ -295,13 +293,16 @@ const Sound = (() => {
       [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, t + i * 0.09, 0.25, { type: "triangle", vol: 0.09 }));
       [2093, 2637].forEach((f, i) => tone(f, t + 0.7 + i * 0.12, 0.5, { type: "sine", vol: 0.05 }));
     }),
-    setSfx(on) { sfxOn = on; write("dinoXmas.sfx", on); },
-    setMusic(on) { musicOn = on; write("dinoXmas.music", on); if (on) { unlock(); startMusic(); } else stopMusic(); },
+    setSfx(on) { sfxOn = on; write("dinoXmas.sfx", on); if (on) { unlock(); this.point(); } },
+    setMusic(on) { musicOn = on; write("dinoXmas.music", on); if (on) unlock(); else stopMusic(); },
     get sfxOn() { return sfxOn; }, get musicOn() { return musicOn; },
-    suspend() { if (ac && ac.state === "running") ac.suspend(); },
-    resume()  { if (ac && ac.state === "suspended") ac.resume(); }
+    suspend() { if (ac && ac.state === "running") ac.suspend().catch(() => {}); },
+    resume()  { if (ac && ac.state !== "running") ac.resume().catch(() => {}); }
   };
 })();
+// Bei jeder Berührung prüfen, ob der Ton (wieder) freigeschaltet werden muss
+["touchend", "click", "keydown"].forEach((ev) =>
+  document.addEventListener(ev, () => Sound.unlock(), { capture: true, passive: true }));
 
 /* ===================== DATENBANK (Supabase REST) ===================== */
 const DB = (() => {
