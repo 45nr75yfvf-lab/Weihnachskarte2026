@@ -267,12 +267,22 @@ const Sound = (() => {
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = buf; g.gain.value = vol; src.connect(g).connect(master); src.start(t);
   }
- const sfx = (fn) => {
+  const sfx = (fn) => {
     if (!ac || !sfxOn) return;
     if (ac.state === "running") { fn(ac.currentTime); return; }
     const asked = performance.now();
     ac.resume().then(() => { if (performance.now() - asked < 400) fn(ac.currentTime); }).catch(() => {});
   };
+  function scheduleLoop(t0) {
+    let t = t0;
+    for (const [n, b] of MELODY) { tone(N[n], t, b * BEAT * 0.85, { vol: 0.03, dest: musicGain }); t += b * BEAT; }
+    BASS.forEach((n, i) => {
+      const mt = t0 + i * 4 * BEAT;
+      tone(N[n], mt, BEAT * 1.8, { type: "triangle", vol: 0.07, dest: musicGain });
+      tone(N[n], mt + 2 * BEAT, BEAT * 1.8, { type: "triangle", vol: 0.07, dest: musicGain });
+    });
+    return t - t0;
+  }
   function startMusic() {
     if (!ac || musicTimer) return;
     musicGain = ac.createGain(); musicGain.gain.value = 2.5; musicGain.connect(master);
